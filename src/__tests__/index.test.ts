@@ -83,6 +83,82 @@ describe('Strapi Entity Flattening with nested attibutes', () => {
     });
   });
 
+  test('flattenEntity should flatten deeply nested attributes', () => {
+    const nestedEntity: StrapiEntity = {
+      id: '1',
+      attributes: {
+        name: 'John',
+        age: 30,
+        address: {
+          city: 'New York',
+          country: 'USA',
+          id: '1',
+          closest_bus_stops: {
+            data: [
+              {
+                id: '1',
+                attributes: {
+                  name: 'Corner of X',
+                  final_destination: {
+                    data: {
+                      id: '1',
+                      attributes: {
+                        name: 'Central Park',
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                id: '2',
+                attributes: {
+                  name: 'Corner of Y',
+                  final_destination: {
+                    data: {
+                      id: '1',
+                      attributes: {
+                        name: 'Empire States building',
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        },
+      },
+    };
+
+    expect(flattenEntity(nestedEntity)).toEqual({
+      id: '1',
+      name: 'John',
+      age: 30,
+      address: {
+        city: 'New York',
+        country: 'USA',
+        id: '1',
+        closest_bus_stops: [
+          {
+            id: '1',
+            name: 'Corner of X',
+            final_destination: {
+              id: '1',
+              name: 'Central Park',
+            },
+          },
+          {
+            id: '2',
+            name: 'Corner of Y',
+            final_destination: {
+              id: '1',
+              name: 'Empire States building',
+            },
+          },
+        ],
+      },
+    });
+  });
+
   test('flattenEntityResponse should correctly flatten a Strapi entity response', () => {
     expect(flattenEntityResponse(mockEntityResponse)).toEqual({
       __typename: "Article",
