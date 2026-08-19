@@ -60,41 +60,61 @@ export function flattenEntityResponseCollection<T extends StrapiEntityResponseCo
         .filter(Boolean) as FlattenArray<T>;
 }
 
-function isFlattenable(value: any): value is StrapiEntityResponse | StrapiEntityResponseCollection {
-    return typeof value === 'object' && value !== null && '__typename' in value &&
-        (value.__typename.endsWith('EntityResponse') || value.__typename.endsWith('ResponseCollection')|| value.__typename.endsWith('Entity'));
+function isEntity(value: any): value is StrapiEntity {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        value.id !== null &&
+        value.id !== undefined &&
+        typeof value.attributes === 'object' &&
+        value.attributes !== null
+    );
 }
 
-export function flattenDeep<T extends StrapiEntityResponse|StrapiEntityResponseCollection>(obj: T): FlattenStrapi<T> {
+function isEntityResponse(value: any): value is StrapiEntityResponse {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        'data' in value &&
+        isEntity(value.data)
+    );
+}
+
+function isEntityResponseCollection(value: any): value is StrapiEntityResponseCollection {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        'data' in value &&
+        Array.isArray(value.data) &&
+        value.data.every((item: any) => isEntity(item))
+    );
+}
+
+export function flattenDeep(obj: any): any {
     if (typeof obj !== 'object' || obj === null) {
         return obj;
     }
 
-    if (isFlattenable(obj)) {
-        if (Array.isArray(obj.data)) {
-            return flattenEntityResponseCollection(obj as StrapiEntityResponseCollection) as FlattenStrapi<T>;
-        } else if (obj.data) {
-            return flattenEntityResponse(obj as StrapiEntityResponse) as FlattenStrapi<T>;
-        } else {
-            return undefined as any as FlattenStrapi<T>; // TODO this may happen only in specific cases
-        }
+    if (isEntityResponseCollection(obj)) {
+        return flattenEntityResponseCollection(obj);
+    }
+
+    if (isEntityResponse(obj)) {
+        return flattenEntityResponse(obj);
+    }
+
+    if (isEntity(obj)) {
+        return flattenEntity(obj);
     }
 
     const result: any = Array.isArray(obj) ? [] : {};
 
     for (const key in obj as object) {
         if (Object.prototype.hasOwnProperty.call(obj, key)) {
-            const value = obj[key];
-            if (isFlattenable(value)) {
-                if ('data' in value && Array.isArray((value as any).data)) {
-                    result[key] = flattenEntityResponseCollection(value);
-                }
-                if (value.data) {
-                    result[key] = flattenEntityResponse(value);
-                }
-            } else {
-                result[key] = flattenDeep(value);
-            }
+            result[key] = flattenDeep((obj as any)[key]);
         }
     }
 
